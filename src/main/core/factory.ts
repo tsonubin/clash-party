@@ -1,6 +1,5 @@
 import { copyFile, mkdir, writeFile, readFile, stat } from 'fs/promises'
-import vm from 'vm'
-import { existsSync, writeFileSync } from 'fs'
+import { existsSync } from 'fs'
 import path from 'path'
 import { isIP } from 'net'
 import {
@@ -13,18 +12,13 @@ import {
   getOverrideConfig,
   getAppConfig
 } from '../config'
-import {
-  mihomoProfileWorkDir,
-  mihomoWorkConfigPath,
-  mihomoWorkDir,
-  overridePath,
-  rulePath
-} from '../utils/dirs'
+import { mihomoProfileWorkDir, mihomoWorkConfigPath, mihomoWorkDir, rulePath } from '../utils/dirs'
 import { parse, stringify } from '../utils/yaml'
 import { deepMerge } from '../utils/merge'
 import { createLogger } from '../utils/logger'
 import { decryptAgeContent } from '../utils/age'
 import { DEFAULT_CONTROL_DNS, DEFAULT_CONTROL_SNIFF } from '../../shared/appConfig'
+import { runOverrideScript } from './overrideScript'
 
 const factoryLogger = createLogger('Factory')
 const SMART_OVERRIDE_ID = 'smart-core-override'
@@ -312,49 +306,6 @@ async function applyOverrides(
     }
   }
   return profile
-}
-
-function runOverrideScript(
-  profile: IMihomoConfig,
-  script: string,
-  item: IOverrideItem
-): IMihomoConfig {
-  const log = (type: string, data: string, flag = 'a'): void => {
-    writeFileSync(overridePath(item.id, 'log'), `[${type}] ${data}\n`, {
-      encoding: 'utf-8',
-      flag
-    })
-  }
-  try {
-    const ctx = {
-      console: Object.freeze({
-        log(data: never) {
-          log('log', JSON.stringify(data))
-        },
-        info(data: never) {
-          log('info', JSON.stringify(data))
-        },
-        error(data: never) {
-          log('error', JSON.stringify(data))
-        },
-        debug(data: never) {
-          log('debug', JSON.stringify(data))
-        }
-      })
-    }
-    vm.createContext(ctx)
-    const code = `${script} main(${JSON.stringify(profile)})`
-    log('info', '开始执行脚本', 'w')
-    const newProfile = vm.runInContext(code, ctx)
-    if (typeof newProfile !== 'object') {
-      throw new Error('脚本返回值必须是对象')
-    }
-    log('info', '脚本执行成功')
-    return newProfile
-  } catch (e) {
-    log('exception', `脚本执行失败：${e}`)
-    return profile
-  }
 }
 
 export async function getRuntimeConfigStr(): Promise<string> {

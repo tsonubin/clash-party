@@ -5,6 +5,7 @@ import * as chromeRequest from '../utils/chromeRequest'
 import { parse, stringify } from '../utils/yaml'
 import { DEFAULT_MIHOMO_PORTS } from '../../shared/appConfig'
 import { getControledMihomoConfig } from './controledMihomo'
+import { invalidateOverrideScriptCache } from '../core/overrideScript'
 
 let overrideConfig: IOverrideConfig // override.yaml
 let overrideConfigWriteQueue: Promise<void> = Promise.resolve()
@@ -59,6 +60,7 @@ export async function removeOverrideItem(id: string): Promise<void> {
   if (!item) return
   config.items = config.items?.filter((i) => i.id !== id)
   await setOverrideConfig(config)
+  invalidateOverrideScriptCache(id)
   if (existsSync(overridePath(id, item.ext))) {
     await rm(overridePath(id, item.ext))
   }
@@ -111,4 +113,7 @@ export async function getOverride(id: string, ext: 'js' | 'yaml' | 'log'): Promi
 
 export async function setOverride(id: string, ext: 'js' | 'yaml', content: string): Promise<void> {
   await writeFile(overridePath(id, ext), content, 'utf-8')
+  if (ext === 'js') {
+    invalidateOverrideScriptCache(id)
+  }
 }
